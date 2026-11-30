@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { installPlugin } from './install-vencord.mjs';
 import { deploy } from './vencord-deploy.mjs';
 
-export const VENCORD_REV = '644434941b515a2626a2161e219653cb36e723e7';
+export const VENCORD_REV = 'd07030c0968e31e41caa0c35fda0ef8ae63a079e';
 const valued = new Set(['--application-id', '--vencord', '--discord-resources']);
 const switches = new Set(['--accept-terms', '--restart-discord', '--standalone', '--no-start', '--with-hooks']);
 

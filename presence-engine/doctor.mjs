@@ -6,6 +6,7 @@ import { limits, measure } from './perf.mjs';
 import { readPower } from './power.mjs';
 import { join } from 'node:path';
 import { readRuntimeStatus } from './controls.mjs';
+import { resolveDiscordResources } from './repair.mjs';
 
 // Read-only health checks for the whole installation. Never prints keys, settings values or file contents.
 const read = path => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
@@ -26,8 +27,13 @@ export async function diagnose({ home = homedir(), resources = '/Applications/Di
   add('Settings app is reachable (menu bar icon > Settings…, or npm run settings)', await listening(43822), 'Restart the service: npm run install:companion');
   const standalone = /"output":\s*"ipc"/.test(read(join(root, 'config.local.json')));
   if (!standalone) {
+    try { resources = await resolveDiscordResources(resources, home); } catch { /* Report a missing patch below. */ }
     add('Discord is patched to load Vencord', read(join(resources, 'app.asar')).includes('Vencord/dist/patcher.js'), 'npm run quickstart, then quit and reopen Discord.');
-    add('Plugin is in the installed Vencord build', read(join(home, 'Library', 'Application Support', 'Vencord', 'dist', 'renderer.js')).includes('EnhancedPresenceUniversal'), 'npm run quickstart');
+    const dist = join(home, 'Library', 'Application Support', 'Vencord', 'dist');
+    const renderer = read(join(dist, 'renderer.js')), native = read(join(dist, 'vencordDesktopMain.js'));
+    add('Plugin is in the installed Vencord build', renderer.includes('EnhancedPresenceUniversal'), 'npm run quickstart');
+    add('Installed Vencord supports album and artist artwork', renderer.includes('getMusicImages') && native.includes('getMusicImages') && native.includes('storefrontIdentifier'),
+      'Update Enhanced Presence and rebuild its Vencord plugin with npm run quickstart, then fully quit and reopen Discord.');
     add('Vencord repair agent is running (re-applies after Discord updates)', loaded('app.enhancedpresence.vencord-repair'), 'npm run quickstart');
     let runtime, enabled = true;
     try { runtime = readRuntimeStatus(root); enabled = JSON.parse(read(join(root, 'config.local.json'))).enabled !== false; } catch { /* Report unavailable connection below. */ }
