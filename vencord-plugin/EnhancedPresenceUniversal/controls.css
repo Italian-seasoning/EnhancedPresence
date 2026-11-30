@@ -1,0 +1,65 @@
+/* Licensed under GPL-3.0-or-later. Scoped to the plugin, including under Discord themes. */
+:is(.ep-plus-panel, .ep-manager) {
+    --ep-surface: #25262a;
+    --ep-field: #303136;
+    --ep-hover: #3b3d43;
+    --ep-text: #f3f4f7;
+    --ep-muted: #b7bac4;
+    --ep-line: #474950;
+    --ep-blue: #0a70db;
+    color: var(--ep-text) !important;
+    color-scheme: dark;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+    text-align: left;
+    letter-spacing: normal;
+    scrollbar-color: var(--ep-muted) var(--ep-surface);
+    scrollbar-width: thin;
+}
+.theme-light :is(.ep-plus-panel, .ep-manager) {
+    --ep-surface: #f9f9fb;
+    --ep-field: #ececf0;
+    --ep-hover: #dedfe5;
+    --ep-text: #202127;
+    --ep-muted: #5d616c;
+    --ep-line: #cccdd4;
+    color-scheme: light;
+}
+:is(.ep-plus-panel, .ep-manager) * { box-sizing: border-box; font-family: inherit !important; letter-spacing: normal; }
+:is(.ep-plus-panel, .ep-manager) :is(h2, h3, strong) { color: var(--ep-text) !important; }
+:is(.ep-plus-panel, .ep-manager) :is(button, input, select, textarea) { font-family: inherit; }
+:is(.ep-plus-panel, .ep-manager) :is(button, input, select, textarea):focus-visible { outline: 2px solid #5aabff !important; outline-offset: 2px; }
+:is(.ep-plus-panel, .ep-manager) button:disabled { opacity: .45; cursor: default; }
+:is(.ep-plus-panel, .ep-manager) button:active:not(:disabled) { filter: brightness(.9); }
+:is(.ep-plus-panel, .ep-manager) input::placeholder { color: var(--ep-muted); opacity: 1; }
+:is(.ep-plus-panel, .ep-manager) :is(input, textarea) { caret-color: var(--ep-text); }
+:is(.ep-plus-panel, .ep-manager) ::selection { color: #fff; background: #086ac9; }
+:is(.ep-plus-toggle, .ep-idle) input[type="checkbox"] {
+    appearance: none;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 20px;
+    border: 1px solid var(--ep-line);
+    border-radius: 20px !important;
+    background: var(--ep-line);
+    position: relative;
+    cursor: pointer;
+    margin: 0;
+}
+:is(.ep-plus-toggle, .ep-idle) input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50% !important;
+    background: white;
+}
+:is(.ep-plus-toggle, .ep-idle) input:checked { background: var(--ep-blue); border-color: var(--ep-blue); }
+:is(.ep-plus-toggle, .ep-idle) input:checked::after { left: 14px; }
+
+/* Layered important corners survive host themes without raising control specificity. */
+@layer ep-corners {
+:is(.ep-plus-toggle, .ep-idle) input[type="checkbox"] { border-radius: 20px !important; }
+:is(.ep-plus-toggle, .ep-idle) input[type="checkbox"]::after { border-radius: 50% !important; }
+}

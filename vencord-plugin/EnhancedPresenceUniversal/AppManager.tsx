@@ -3,6 +3,7 @@ import { React, useEffect, useState } from "@webpack/common";
 import type { AppControl, BehaviorUpdate, Controls, RuntimeStatus } from "./controls.mjs";
 import type { PluginNative } from "@utils/types";
 import "./manager.css";
+import "./controls.css";
 import { appIcon } from "./icons.mjs";
 import { previewArtwork } from "./artwork";
 
@@ -32,11 +33,12 @@ function AppIcon({ id, name, applicationId, native }: { id: string; name: string
 }
 const timeLabel = (seconds: number) => seconds < 60 ? `${Math.floor(seconds)}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m` : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
 export function AppManager({ native, getStatus, setPaused, setAppIcons, enableSharing }: Props) {
+    const [section, setSection] = useState("apps");
     const [data, setData] = useState<Controls | null>(null);
     const [status, setStatus] = useState(getStatus);
     const [query, setQuery] = useState("");
     const [filter, setFilter] = useState("all");
-    const [selected, setSelected] = useState("com.blackmagic-design.DaVinciResolve");
+    const [selected, setSelected] = useState("");
     const [newApp, setNewApp] = useState<{ id: string; name: string } | null>(null);
     const [newName, setNewName] = useState("");
     const [newDetails, setNewDetails] = useState("");
@@ -64,6 +66,9 @@ export function AppManager({ native, getStatus, setPaused, setAppIcons, enableSh
         const timer = setInterval(() => void refreshRuntime(), 15000);
         return () => { alive = false; clearInterval(timer); };
     }, []);
+    useEffect(() => {
+        if (data && !selected) setSelected(data.apps.find(item => item.visibility === "allowed")?.id ?? data.apps[0]?.id ?? "");
+    }, [data, selected]);
     const app = data?.apps.find(item => item.id === selected);
     useEffect(() => { if (app) { setName(app.name); setDetails(app.details); } }, [app?.id, app?.name, app?.details]);
     async function save(visibility: AppControl["visibility"], reset = false, text = false) {
@@ -146,6 +151,8 @@ export function AppManager({ native, getStatus, setPaused, setAppIcons, enableSh
         </div>
         {!status.sharingEnabled && <div className="ep-live"><p>Turn on Discord activity sharing so others can see your presence.</p><button className="ep-button ep-primary" onClick={() => { enableSharing(); setStatus(getStatus()); }}>Enable activity sharing</button></div>}
         {runtime?.pending && !runtime.stale && !status.paused && <p className="ep-hint" role="status">Switching to {runtime.pending.appName} in about {Math.max(0, Math.ceil((runtime.pending.dueAt - Date.now()) / 1000))} seconds if it stays active.</p>}
+        <nav className="ep-settings-tabs" aria-label="Presence settings">{[["apps", "Apps"], ["sharing", "Sharing"], ["tasks", "Task status"]].map(([key, label]) => <button key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>)}</nav>
+        {section === "sharing" && <div className="ep-settings-section">
         {data && <div className="ep-editor" aria-label="Presence behavior">
             <h3>Presence behavior</h3>
             <label className="ep-idle">Wait before switching apps<select value={data.switchDelaySeconds} disabled={busy} onChange={event => void saveBehavior({ switchDelaySeconds: Number(event.target.value) })}>{![0, 15, 30, 60, 120, 300].includes(data.switchDelaySeconds) && <option value={data.switchDelaySeconds}>{data.switchDelaySeconds} seconds</option>}{[0, 15, 30, 60, 120, 300].map(seconds => <option key={seconds} value={seconds}>{seconds ? `${seconds} seconds` : "Switch immediately"}</option>)}</select></label>
@@ -158,10 +165,12 @@ export function AppManager({ native, getStatus, setPaused, setAppIcons, enableSh
                 <p className="ep-hint">{runtime?.stale ? "Apple Music status is out of date. Check that the companion is running." : runtime?.music.available ? "Apple Music provider ready." : runtime?.music.error || "Waiting for Apple Music…"}</p>
             </>}
         </div>}
+        </div>}
+        {section === "apps" && <div className="ep-settings-section">
         <div className="ep-heading"><h3>Your apps</h3><button className="ep-button ep-primary" disabled={busy || !native?.chooseApplication || !data} onClick={() => void chooseApplication()}>Add application…</button><span>{data?.apps.filter(item => item.visibility === "allowed").length ?? "–"} allowed</span></div>
         <input className="ep-input" type="search" aria-label="Search apps" placeholder="Search apps…" value={query} onChange={event => setQuery(event.target.value)} />
         <div className="ep-filters" aria-label="Filter apps">{[["all", "All"], ["allowed", "Allowed"], ["blocked", "Blocked"], ["hidden", "Hidden"]].map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</div>
-        {newApp && <div className="ep-editor" aria-label="Confirm new application"><h3>Add {newApp.name}</h3><p className="ep-hint">Only the app name and activity text below can appear on Discord. Nothing is added until you confirm.</p><p className="ep-hint">Bundle identifier: <code>{newApp.id}</code></p><label className="ep-label">Public app name<input className="ep-input" maxLength={128} value={newName} onChange={event => setNewName(event.target.value)} /></label><label className="ep-label">Activity text<input className="ep-input" maxLength={128} value={newDetails} onChange={event => setNewDetails(event.target.value)} /></label><div className="ep-actions"><button className="ep-button ep-primary" disabled={busy || newName.trim().length < 2 || newDetails.trim().length < 2} onClick={() => void addApplication()}>Add and Allow</button><button className="ep-button" disabled={busy} onClick={() => setNewApp(null)}>Cancel</button></div></div>}
+        {newApp && <div className="ep-editor" aria-label="Confirm new application"><h3>Add {newApp.name}</h3><p className="ep-hint">Only the app name and activity text below can appear on Discord. Nothing is added until you confirm.</p><p className="ep-hint">Bundle identifier: <code>{newApp.id}</code></p><label className="ep-label">Public app name<input className="ep-input" maxLength={128} value={newName} onChange={event => setNewName(event.target.value)} /></label><label className="ep-label">Activity text<input className="ep-input" maxLength={128} value={newDetails} onChange={event => setNewDetails(event.target.value)} /></label><div className="ep-actions"><button className="ep-button ep-primary" disabled={busy || newName.trim().length < 2 || newDetails.trim().length < 2} onClick={() => void addApplication()}>Add and allow</button><button className="ep-button" disabled={busy} onClick={() => setNewApp(null)}>Cancel</button></div></div>}
         <div className="ep-apps" aria-label="Apps">{visible.map(item => <button key={item.id} disabled={busy} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); setNewApp(null); setNotice(""); setError(""); }}><span className="ep-app-name"><AppIcon id={item.id} name={item.name} applicationId={status.applicationId} native={native} />{item.name}</span><span className={`ep-badge ep-${item.visibility}`}>{item.visibility === "allowed" ? "Allowed" : item.visibility === "blocked" ? "Blocked" : "Hidden"}</span></button>)}{!visible.length && <p className="ep-empty">{data ? "No apps match. Try another search or filter." : "Loading app settings…"}</p>}</div>
         {app && <div className="ep-editor">
             <h3>{app.name}</h3>
@@ -181,13 +190,16 @@ export function AppManager({ native, getStatus, setPaused, setAppIcons, enableSh
                 <div className="ep-actions"><button className="ep-button ep-primary" disabled={busy || name.trim().length < 2 || details.trim().length < 2 || (name === app.name && details === app.details)} onClick={() => void save(app.visibility, false, true)}>Save text</button><button className="ep-button" disabled={busy || !app.custom || !app.defaultName} onClick={() => void save(app.visibility, true)}>Restore default</button></div>
             </>}
         </div>}
-        {data && <div className="ep-editor">
-            <h3>Task status wording</h3>
-            <label className="ep-idle">AI wording (uses your Claude or ChatGPT subscription)<select value={data.agent.provider} disabled={busy} onChange={event => void saveAgent({ provider: event.target.value as Controls["agent"]["provider"] })}>{[["off", "Off (fixed phrases, no usage)"], ["haiku", "Claude Haiku"], ["luna", "Codex Luna"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </div>}
+        {section === "tasks" && data && <div className="ep-editor">
+            <h3>Task status</h3>
+            <label className="ep-idle">Wording provider<select value={data.agent.provider} disabled={busy} onChange={event => void saveAgent({ provider: event.target.value as Controls["agent"]["provider"] })}>{[["off", "Off (fixed phrases)"], ["haiku", "Claude Haiku"], ["luna", "Codex Luna"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             {data.agent.provider !== "off" && <label className="ep-idle">Refresh at most every<select value={data.agent.intervalMinutes} disabled={busy} onChange={event => void saveAgent({ intervalMinutes: Number(event.target.value) })}>{[15, 30, 60, 120].map(minutes => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>}
+            <p className="ep-hint">AI wording uses your Claude or ChatGPT subscription. Off uses fixed phrases with no AI usage.</p>
             <label className="ep-idle">Show project folder name<input type="checkbox" disabled={busy} checked={data.agent.showProject} onChange={event => void saveAgent({ showProject: event.target.checked })} /></label>
             <p className="ep-hint">The model only sees tool categories, the app name and minutes elapsed, never prompts, paths or the project name.</p>
         </div>}
+        {section === "sharing" && <>
         <label className="ep-idle">Show app icons<input type="checkbox" checked={status.appIcons} onChange={event => { setAppIcons(event.target.checked); setStatus(getStatus()); }} /></label>
         <p className="ep-hint">Settings use installed app icons when available. Discord uses cached public artwork{app?.editable && !appIcon(app.id) ? `; remote artwork is unavailable for ${app.name}` : ""}. Local icons are never uploaded.</p>
         {data && <label className="ep-idle">Hide activity after no input<select value={data.idleSeconds} disabled={busy} onChange={async event => {
@@ -195,6 +207,7 @@ export function AppManager({ native, getStatus, setPaused, setAppIcons, enableSh
             try { setData(await native!.saveIdleDuration(seconds)); setNotice("Idle timeout saved."); } catch { setError("Couldn’t save the idle timeout. Try again."); } finally { setBusy(false); }
         }}>{![300, 600, 900, 1800].includes(data.idleSeconds) && <option value={data.idleSeconds}>{data.idleSeconds / 60} minutes</option>}{[5, 10, 15, 30].map(minutes => <option key={minutes} value={minutes * 60}>{minutes} minutes</option>)}</select></label>}
         <p className="ep-hint">Unknown apps stay hidden. Password managers, messages and other private apps are always blocked. Names stay private unless you turn them on for a supported app. Document contents and file paths are never shared.</p>
+        </>}
         <p role="status" className="ep-notice">{notice}</p>{(runtime?.usageError || data?.usageError) && <p role="alert" className="ep-error">{runtime?.usageError || data?.usageError}</p>}{runtimeError && <p role="alert" className="ep-error">{runtimeError}</p>}{error && <p role="alert" className="ep-error">{error}</p>}
     </section>;
 }

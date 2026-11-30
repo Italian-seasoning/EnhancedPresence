@@ -31,7 +31,7 @@ import { useChatBackground } from "./useChatBackground";
 
 type Native = PluginNative<typeof import("./native")> | undefined;
 type Tab = "music" | "shelf" | "workspaces" | "notifications" | "voice" | "appearance";
-type OpenRequest = { tab: Tab };
+type OpenRequest = { tab: Tab; anchor: HTMLElement | null };
 const VoiceActions: { toggleSelfMute(): void; toggleSelfDeaf(): void } = findByPropsLazy("toggleSelfMute", "toggleSelfDeaf");
 
 const openListeners = new Set<(request: OpenRequest) => void>();
@@ -41,8 +41,8 @@ let plusVoice: VoiceSnapshot | null = null;
 let plusRules: NotificationRule[] = [];
 let plusFeatures = featureSettings({ musicPlayer: false, messageShelf: false, workspaces: false, notifications: false, voice: false });
 
-export function openPlus(tab: Tab = "music") {
-    for (const listener of openListeners) listener({ tab });
+export function openPlus(tab: Tab = "music", anchor: HTMLElement | null = null) {
+    for (const listener of openListeners) listener({ tab, anchor });
 }
 
 export function setPlusGroups(groups: GroupedNotification[]) {
@@ -158,6 +158,7 @@ export function SuiteEntry({ native }: { native: Native }) {
     const [currentAccount, setCurrentAccount] = React.useState(() => UserStore.getCurrentUser()?.id ?? "");
     const chatBackground = useChatBackground(currentAccount);
     const [shown, setShown] = React.useState(false);
+    const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
     const [tab, setTab] = React.useState<Tab>("music");
     const [collections, setCollections] = React.useState<Collections | null>(null);
     const [features, setFeatures] = React.useState<FeatureSettings>(() => featureSettings(undefined));
@@ -204,16 +205,18 @@ export function SuiteEntry({ native }: { native: Native }) {
     }, [currentAccount]);
 
     React.useEffect(() => {
+        if (!shown) return;
         const listener = () => { setGroups(plusGroups); setVoice(plusVoice); };
+        listener();
         stateListeners.add(listener);
         return () => { stateListeners.delete(listener); };
-    }, []);
+    }, [shown]);
 
     React.useEffect(() => {
-        const listener = (request: OpenRequest) => { setTab(request.tab); setShown(true); };
+        const listener = (request: OpenRequest) => { setTab(request.tab); setAnchor(request.anchor); setShown(previous => request.anchor && request.anchor === anchor ? !previous : true); };
         openListeners.add(listener);
         return () => { openListeners.delete(listener); };
-    }, []);
+    }, [anchor]);
 
     React.useEffect(() => {
         const handler = (event: Event) => {
@@ -231,6 +234,7 @@ export function SuiteEntry({ native }: { native: Native }) {
     const changeFeatures = async (key: keyof FeatureSettings, enabled: boolean) => {
         if (!currentAccount) return;
         const saved = await writeFeatures(currentAccount, current => ({ ...current, [key]: enabled }));
+        if (UserStore.getCurrentUser()?.id !== currentAccount) return;
         setFeatures(saved);
         try {
             if (key === "musicPlayer") await native?.setLocalPlayer(enabled);
@@ -325,6 +329,7 @@ export function SuiteEntry({ native }: { native: Native }) {
 
     const jumpTo = (message: SavedMessage) => navigate(message.channelId, message, setError);
     return shown ? ReactDOM.createPortal(<SuitePanel
+            anchor={anchor}
             accountId={currentAccount}
             backgroundChannelId={chatBackground.channelId}
             background={chatBackground.background}

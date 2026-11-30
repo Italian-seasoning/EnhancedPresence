@@ -4,3 +4,5 @@ config.local.json
 bridge.local.json
 *.log
 .DS_Store
+.impeccable/review/
+.impeccable/surfaces/

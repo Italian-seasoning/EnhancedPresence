@@ -1,10 +1,12 @@
 /* Licensed under GPL-3.0-or-later. */
-import { ChannelRouter, ChannelStore, FocusLock, React, UserStore } from "@webpack/common";
-import { extractAccent } from "./palette.mjs";
-import type { AlbumPalette } from "./palette.mjs";
+import { ChannelRouter, ChannelStore, React, UserStore } from "@webpack/common";
+import "./controls.css";
+import { ControlIcon } from "./ControlIcon";
+import { panelPosition } from "./panel-layout.mjs";
+import { pollWhileVisible } from "./visible-poll.mjs";
 import { playbackPosition } from "./music-timing.mjs";
 import { searchSavedMessages } from "./collections.mjs";
-import type { Collections, SavedMessage, Workspace } from "./collections.mjs";
+import type { Collections, SavedMessage } from "./collections.mjs";
 import type { FeatureSettings } from "./suite-state.mjs";
 import type { MusicPlayback } from "./music-player.mjs";
 import type { NotificationRule, GroupedNotification } from "./notification-rules.mjs";
@@ -18,6 +20,7 @@ type Native = PluginNative<typeof import("./native")> | undefined;
 export type SuiteTab = "music" | "shelf" | "workspaces" | "notifications" | "voice" | "appearance";
 
 type Props = {
+    anchor: HTMLElement | null;
     accountId: string;
     native: Native;
     tab: SuiteTab;
@@ -49,14 +52,9 @@ type Props = {
     onBackgroundChange(value: ChatBackground | null): Promise<void>;
 };
 
-const tabFeature: Partial<Record<SuiteTab, keyof FeatureSettings>> = {
-    music: "musicPlayer", shelf: "messageShelf", workspaces: "workspaces",
-    notifications: "notifications", voice: "voice"
-};
-
 const tabs: Array<[SuiteTab, string]> = [
     ["music", "Music"], ["shelf", "Shelf"], ["workspaces", "Workspaces"],
-    ["notifications", "Notifications"], ["voice", "Voice"], ["appearance", "Appearance"]
+    ["notifications", "Alerts"], ["voice", "Voice"], ["appearance", "Settings"]
 ];
 
 const durationLabel = (seconds: number) => {
@@ -67,7 +65,6 @@ const durationLabel = (seconds: number) => {
 function MusicPanel({ native, enabled, onError }: { native: Native; enabled: boolean; onError(message: string): void; }) {
     const [playback, setPlayback] = React.useState<MusicPlayback | null>(null);
     const [cover, setCover] = React.useState<string | undefined>();
-    const [palette, setPalette] = React.useState<AlbumPalette | undefined>();
     const [position, setPosition] = React.useState(0);
     const [pending, setPending] = React.useState("");
     React.useEffect(() => {
@@ -83,29 +80,20 @@ function MusicPanel({ native, enabled, onError }: { native: Native; enabled: boo
             } catch { if (alive) setPlayback(null); }
             finally { reading = false; }
         };
-        void refresh();
-        const timer = setInterval(() => void refresh(), 1200);
-        return () => { alive = false; clearInterval(timer); };
+        const stop = pollWhileVisible(refresh, 2500, { document });
+        return () => { alive = false; stop(); };
     }, [enabled, native]);
 
     const identity = playback ? `${playback.appId}\0${playback.title}\0${playback.artist}\0${playback.album}` : "";
     React.useEffect(() => {
         let alive = true;
         setCover(undefined);
-        setPalette(undefined);
         if (!playback?.album || !playback.artist || !native?.getLocalMusicArtwork) return;
         void native.getLocalMusicArtwork({ appId: "com.apple.Music", title: playback.title, artist: playback.artist, album: playback.album })
             .then(async url => {
                 if (!alive || !url) return;
                 setCover(url);
-                const image = new Image(); image.src = url;
-                await image.decode().catch(() => {});
-                if (!alive || image.naturalWidth < 1) return;
-                const canvas = document.createElement("canvas"); canvas.width = 16; canvas.height = 16;
-                const context = canvas.getContext("2d", { willReadFrequently: true });
-                if (!context) return;
-                context.drawImage(image, 0, 0, 16, 16);
-                setPalette(extractAccent(context.getImageData(0, 0, 16, 16).data));
+
             }).catch(() => {});
         return () => { alive = false; };
     }, [identity, native]);
@@ -114,8 +102,7 @@ function MusicPanel({ native, enabled, onError }: { native: Native; enabled: boo
         const refreshPosition = () => setPosition(playbackPosition(playback));
         refreshPosition();
         if (!playback?.playing) return;
-        const timer = setInterval(refreshPosition, 1000);
-        return () => clearInterval(timer);
+        return pollWhileVisible(refreshPosition, 1000, { document });
     }, [playback]);
 
     const act = async (action: "play" | "pause" | "previous" | "next") => {
@@ -126,27 +113,26 @@ function MusicPanel({ native, enabled, onError }: { native: Native; enabled: boo
         finally { setPending(""); }
     };
 
-    if (!enabled) return <section className="ep-plus-empty"><h2>Music is off</h2><p>Turn on the local Apple Music player in Appearance to use playback controls.</p></section>;
+    if (!enabled) return <section className="ep-plus-empty"><h2>Music is off</h2><p>Turn on the local Apple Music player in Settings to use playback controls.</p></section>;
     const available = playback?.appId === "com.apple.Music" && Date.now() - playback.updatedAt < 90_000;
     const progress = playback?.durationSeconds ? Math.min(100, position / playback.durationSeconds * 100) : 0;
     return <section className="ep-plus-music">
-        <div className="ep-plus-player" style={{ "--ep-album-accent": palette?.accent, "--ep-album-accent-foreground": palette?.foreground } as React.CSSProperties}>
-            <div className="ep-plus-cover">{cover ? <img src={cover} alt={`${playback?.album || "Album"} cover`} /> : <span aria-hidden="true">♫</span>}</div>
+        <div className="ep-plus-player">
+            <div className="ep-plus-cover">{cover ? <img src={cover} alt={`${playback?.album || "Album"} cover`} /> : <ControlIcon name="music" />}</div>
             <div className="ep-plus-track">
-                <p className="ep-plus-kicker">APPLE MUSIC</p>
                 <h2 title={playback?.title}>{playback?.title || "Nothing playing"}</h2>
                 <p className="ep-plus-track-meta">{playback ? [playback.artist, playback.album].filter(Boolean).join(" · ") : "Play a track to see your album and artist"}</p>
                 <div className="ep-plus-progress" role="progressbar" aria-label="Track progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><span style={{ width: `${progress}%` }} /></div>
                 <div className="ep-plus-times"><span>{durationLabel(position)}</span><span>{playback?.durationSeconds ? durationLabel(playback.durationSeconds) : "–:––"}</span></div>
                 <div className="ep-plus-controls" aria-label="Apple Music controls">
-                    <button disabled={!available || !!pending} aria-label="Previous track" onClick={() => void act("previous")}>‹‹</button>
-                    <button className="ep-plus-play" disabled={!available || !!pending} aria-label={playback?.playing ? "Pause" : "Play"} onClick={() => void act(playback?.playing ? "pause" : "play")}>{playback?.playing ? "Ⅱ" : "▶"}</button>
-                    <button disabled={!available || !!pending} aria-label="Next track" onClick={() => void act("next")}>››</button>
+                    <button disabled={!available || !!pending} aria-label="Previous track" onClick={() => void act("previous")}><ControlIcon name="previous" /></button>
+                    <button className="ep-plus-play" disabled={!available || !!pending} aria-label={playback?.playing ? "Pause" : "Play"} onClick={() => void act(playback?.playing ? "pause" : "play")}><ControlIcon name={playback?.playing ? "pause" : "play"} /></button>
+                    <button disabled={!available || !!pending} aria-label="Next track" onClick={() => void act("next")}><ControlIcon name="next" /></button>
                 </div>
                 {playback && <button className="ep-plus-link" onClick={() => copyWithToast(`Listening to ${playback.title}${playback.artist ? ` by ${playback.artist}` : ""}${playback.album ? ` on ${playback.album}` : ""}`, "Track text copied")}>Copy track text</button>}
             </div>
         </div>
-        <p className="ep-plus-hint">Playback stays on this Mac. Sharing your song on Discord is controlled separately in Enhanced Presence settings.</p>
+        <p className="ep-plus-hint">Apple Music controls this Mac. Manage activity sharing in plugin settings.</p>
     </section>;
 }
 
@@ -206,7 +192,7 @@ function WorkspacesPanel({ data, onCreate, onAddCurrent, onDelete, onError }: {
                     if (!ChannelStore.getChannel(channel.channelId)) { onError("This channel is unavailable to your account."); return; }
                     ChannelRouter.transitionToChannel(channel.channelId);
                 }}># {channel.label || ChannelStore.getChannel(channel.channelId)?.name || "Unavailable channel"}</button>)}</div>
-                <button className="ep-plus-muted-button" onClick={() => void onDelete(workspace.id)}>Remove workspace</button>
+                <button className="ep-plus-muted-button" onClick={() => void onDelete(workspace.id).catch(error => onError(error instanceof Error ? error.message : "Couldn’t remove that workspace."))}>Remove workspace</button>
             </article>)}
             {!data?.workspaces.length && <p className="ep-plus-empty">Create a workspace from the channel you have open.</p>}
         </div>
@@ -230,7 +216,7 @@ function NotificationsPanel({ enabled, rules, groups, onChange, onError }: {
     };
     return <section className="ep-plus-section">
         <div className="ep-plus-section-head"><div><h2>Notification rules</h2><p>Rules affect this desktop notification only. Unmatched messages stay unchanged.</p></div></div>
-        {!enabled && <p className="ep-plus-empty">Notifications are off. Enable them in Appearance to apply rules.</p>}
+        {!enabled && <p className="ep-plus-empty">Notifications are off. Enable them in Settings to apply rules.</p>}
         <div className="ep-plus-rule-form">
             <label className="ep-plus-label">Person ID, optional<input className="ep-plus-input" value={personId} onChange={event => setPersonId(event.currentTarget.value)} placeholder="Copy a user ID from Discord" /></label>
             <label className="ep-plus-label">Channel ID, optional<input className="ep-plus-input" value={channelId} onChange={event => setChannelId(event.currentTarget.value)} placeholder="Copy a channel ID" /></label>
@@ -259,7 +245,7 @@ function VoicePanel({ enabled, voice, onError, onSetMute, onSetDeafen }: { enabl
     return <section className="ep-plus-section">
         <div className="ep-plus-section-head"><div><h2>Voice</h2><p>See the current call state without recording call audio.</p></div></div>
         <p className="ep-plus-hint">Open the companion’s menu-bar item and choose “Show Voice HUD” to float this call information over other apps.</p>
-        {!enabled && <p className="ep-plus-empty">Voice tools are off in Appearance.</p>}
+        {!enabled && <p className="ep-plus-empty">Voice tools are off in Settings.</p>}
         {voice ? <article className="ep-plus-item ep-plus-voice">
             <div className="ep-plus-item-head"><strong>{voice.channelName}</strong><span className="ep-plus-live">In voice</span></div>
             <div className="ep-plus-actions"><button className="ep-plus-secondary" onClick={() => onSetMute(!voice.selfMute)}>{voice.selfMute ? "Unmute" : "Mute"}</button><button className="ep-plus-secondary" onClick={() => onSetDeafen(!voice.selfDeaf)}>{voice.selfDeaf ? "Undeafen" : "Deafen"}</button></div>
@@ -268,7 +254,7 @@ function VoicePanel({ enabled, voice, onError, onSetMute, onSetDeafen }: { enabl
     </section>;
 }
 
-function AppearancePanel({ features, onChange }: { features: FeatureSettings; onChange(key: keyof FeatureSettings, enabled: boolean): Promise<void>; }) {
+function SettingsPanel({ features, onChange }: { features: FeatureSettings; onChange(key: keyof FeatureSettings, enabled: boolean): Promise<void>; }) {
     const rows: Array<[keyof FeatureSettings, string, string]> = [
         ["musicPlayer", "Apple Music player", "Local artwork, track info and controls"],
         ["messageShelf", "Message shelf", "Right-click a message to save it locally"],
@@ -276,29 +262,41 @@ function AppearancePanel({ features, onChange }: { features: FeatureSettings; on
         ["notifications", "Desktop notification rules", "Group or mute only messages matching your rules"],
         ["voice", "Voice tools", "Show speakers and call controls; enable the native Mac panel"]
     ];
-    return <section className="ep-plus-section"><div className="ep-plus-section-head"><div><h2>Appearance and features</h2><p>Each switch controls its feature independently for this Discord account.</p></div></div>
-        <div className="ep-plus-switches">{rows.map(([key, title, description]) => <label className="ep-plus-toggle" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={features[key]} onChange={event => void onChange(key, event.currentTarget.checked)} /></label>)}</div>
-        <p className="ep-plus-hint">Messages for Discord is a separate optional theme in Vencord → Themes. Enable it by itself when you want the Messages look. Presence+ never changes your selected themes.</p>
+    return <section className="ep-plus-section"><div className="ep-plus-section-head"><div><h2>Tools</h2><p>Choose your Presence+ tools.</p></div></div>
+        <div className="ep-plus-switches">{rows.map(([key, title, description]) => <label className="ep-plus-toggle" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={features[key]} onChange={event => void onChange(key, event.currentTarget.checked).catch(() => {})} /></label>)}</div>
+        <p className="ep-plus-hint">Chat backgrounds need the optional Messages for Discord theme. Your selected theme stays unchanged.</p>
     </section>;
 }
 
 export function SuitePanel(props: Props) {
     const panelRef = React.useRef<HTMLElement>(null);
     const [importing, setImporting] = React.useState(false);
-    const [groups, setGroups] = React.useState(props.notificationGroups);
     const shown = props.collections?.accountId === props.accountId;
 
+    const [position, setPosition] = React.useState({ left: 12, top: 12 });
+    React.useLayoutEffect(() => {
+        const panel = panelRef.current;
+        if (!panel) return;
+        const place = () => setPosition(panelPosition(props.anchor?.getBoundingClientRect() ?? null, panel.offsetWidth, panel.offsetHeight, window.innerWidth, window.innerHeight));
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(panel);
+        window.addEventListener("resize", place);
+        window.addEventListener("scroll", place, true);
+        panel.focus();
+        return () => { observer.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+    }, [props.anchor]);
     React.useEffect(() => {
-        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") props.onClose(); };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") { event.stopPropagation(); props.onClose(); props.anchor?.focus(); }
+        };
+        const outside = (event: PointerEvent) => {
+            if (!panelRef.current?.contains(event.target as Node) && !props.anchor?.contains(event.target as Node)) props.onClose();
+        };
         document.addEventListener("keydown", onKey);
-        return () => document.removeEventListener("keydown", onKey);
-    }, [props.onClose]);
-
-    React.useEffect(() => {
-        const sync = () => setGroups(props.notificationGroups);
-        const timer = setInterval(sync, 1500);
-        return () => clearInterval(timer);
-    }, [props.notificationGroups]);
+        document.addEventListener("pointerdown", outside);
+        return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", outside); };
+    }, [props.onClose, props.anchor]);
 
     const onImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.currentTarget.files?.[0];
@@ -315,23 +313,21 @@ export function SuitePanel(props: Props) {
     };
 
     const activeMessages = shown ? searchSavedMessages(props.collections!, "") : [];
-    const panel = <FocusLock containerRef={panelRef}><div className="ep-plus-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) props.onClose(); }}>
-        <section ref={panelRef} tabIndex={-1} className="ep-plus-panel" role="dialog" aria-modal="true" aria-label="Enhanced Presence Plus" onMouseDown={event => event.stopPropagation()}>
-            <header className="ep-plus-header"><div><span className="ep-plus-symbol">P+</span><span><strong>Enhanced Presence+</strong><small>Local tools for Discord</small></span></div><button className="ep-plus-close" aria-label="Close Presence+" onClick={props.onClose}>×</button></header>
-            <nav className="ep-plus-tabs" aria-label="Presence+ features">{tabs.map(([key, label]) => <button key={key} className={props.tab === key ? "ep-plus-tab ep-plus-tab-active" : "ep-plus-tab"} aria-current={props.tab === key ? "page" : undefined} disabled={!!tabFeature[key] && !props.features[tabFeature[key]!]} onClick={() => props.setTab(key)}>{label}</button>)}</nav>
+    const panel = <section ref={panelRef} tabIndex={-1} style={position} className="ep-plus-panel" role="dialog" aria-label="Presence+">
+            <header className="ep-plus-header"><strong>Presence+</strong><button className="ep-plus-close" aria-label="Close Presence+" onClick={() => { props.onClose(); props.anchor?.focus(); }}><ControlIcon name="close" /></button></header>
+            <nav className="ep-plus-tabs" aria-label="Presence+ tools">{tabs.map(([key, label]) => <button key={key} className={props.tab === key ? "ep-plus-tab ep-plus-tab-active" : "ep-plus-tab"} aria-current={props.tab === key ? "page" : undefined} onClick={() => props.setTab(key)}><ControlIcon name={key} /><span>{label}</span></button>)}</nav>
             {props.error && <div className="ep-plus-notice" role="status"><span>{props.error}</span><button aria-label="Dismiss notice" onClick={props.onDismissError}>×</button></div>}
             <main className="ep-plus-content" key={`${props.accountId}:${props.tab}`}>
                 {!shown ? <p className="ep-plus-empty">Loading this Discord account’s local collection…</p> : <>
                     {props.tab === "music" && <MusicPanel native={props.native} enabled={props.features.musicPlayer} onError={props.onError} />}
-                    {props.tab === "shelf" && (props.features.messageShelf ? <ShelfPanel data={props.collections} onDelete={props.onDeleteSavedMessage} onEdit={props.onEditSavedMessage} onJump={props.onJumpTo} onError={props.onError} /> : <p className="ep-plus-empty">Turn on the message shelf in Appearance to access your saved messages.</p>)}
-                    {props.tab === "workspaces" && (props.features.workspaces ? <WorkspacesPanel data={props.collections} onCreate={props.onCreateWorkspace} onAddCurrent={props.onAddCurrentChannel} onDelete={props.onDeleteWorkspace} onError={props.onError} /> : <p className="ep-plus-empty">Turn on workspaces in Appearance to access your saved channels.</p>)}
-                    {props.tab === "notifications" && <NotificationsPanel enabled={props.features.notifications} rules={props.notificationRules} groups={groups} onChange={props.onNotificationRulesChange} onError={props.onError} />}
+                    {props.tab === "shelf" && (props.features.messageShelf ? <ShelfPanel data={props.collections} onDelete={props.onDeleteSavedMessage} onEdit={props.onEditSavedMessage} onJump={props.onJumpTo} onError={props.onError} /> : <p className="ep-plus-empty">Turn on the message shelf in Settings to access your saved messages.</p>)}
+                    {props.tab === "workspaces" && (props.features.workspaces ? <WorkspacesPanel data={props.collections} onCreate={props.onCreateWorkspace} onAddCurrent={props.onAddCurrentChannel} onDelete={props.onDeleteWorkspace} onError={props.onError} /> : <p className="ep-plus-empty">Turn on workspaces in Settings to access your saved channels.</p>)}
+                    {props.tab === "notifications" && <NotificationsPanel enabled={props.features.notifications} rules={props.notificationRules} groups={props.notificationGroups} onChange={props.onNotificationRulesChange} onError={props.onError} />}
                     {props.tab === "voice" && <VoicePanel enabled={props.features.voice} voice={props.voice} onError={props.onError} onSetMute={props.onSetMute} onSetDeafen={props.onSetDeafen} />}
-                    {props.tab === "appearance" && <><AppearancePanel features={props.features} onChange={props.onFeatureChange} /><ChatBackgroundPanel channelId={props.backgroundChannelId} background={props.background} onChange={props.onBackgroundChange} onError={props.onError} />{props.backgroundError && <p className="ep-plus-hint" role="status">{props.backgroundError}</p>}<div className="ep-plus-section ep-plus-transfer"><h3>Local collections</h3><p>{activeMessages.length} saved messages · {props.collections?.workspaces.length ?? 0} workspaces</p><div className="ep-plus-actions"><button className="ep-plus-secondary" disabled={!shown || importing} onClick={props.onExport}>Export</button><label className="ep-plus-secondary ep-plus-file">{importing ? "Importing…" : "Import"}<input type="file" accept="application/json,.json" disabled={!shown || importing} onChange={event => void onImportFile(event)} /></label></div></div></>}
+                    {props.tab === "appearance" && <><SettingsPanel features={props.features} onChange={props.onFeatureChange} /><ChatBackgroundPanel channelId={props.backgroundChannelId} background={props.background} onChange={props.onBackgroundChange} onError={props.onError} />{props.backgroundError && <p className="ep-plus-hint" role="status">{props.backgroundError}</p>}<div className="ep-plus-section ep-plus-transfer"><h3>Local collections</h3><p>{activeMessages.length} saved messages · {props.collections?.workspaces.length ?? 0} workspaces</p><div className="ep-plus-actions"><button className="ep-plus-secondary" disabled={!shown || importing} onClick={props.onExport}>Export</button><label className="ep-plus-secondary ep-plus-file">{importing ? "Importing…" : "Import"}<input type="file" accept="application/json,.json" disabled={!shown || importing} onChange={event => void onImportFile(event)} /></label></div></div></>}
                 </>}
             </main>
-            <footer className="ep-plus-footer"><span>{props.accountId ? "Saved locally for this Discord account" : "Sign in to use local collections"}</span><button className="ep-plus-link" disabled={!shown || importing} onClick={props.onExport}>Export data</button></footer>
-        </section>
-    </div></FocusLock>;
+            <footer className="ep-plus-footer">{props.accountId ? "Local tools for this Discord account" : "Sign in to use local collections"}</footer>
+        </section>;
     return panel;
 }

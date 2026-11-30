@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T02:08:36Z",
+  "title": "Design System: EnhancedPresence",
+  "extensions": {
+    "colorMeta": {
+      "blue": { "role": "primary", "displayName": "Utility Blue", "canonical": "#0a70db", "tonalRamp": ["#071c36", "#0b2c52", "#0d3e73", "#0b5298", "#0a70db", "#3e91e8", "#82b6f1", "#d5e8fb"] },
+      "focus-blue": { "role": "primary", "displayName": "Focus Blue", "canonical": "#5aabff", "tonalRamp": ["#10243a", "#19395b", "#24527e", "#326fa8", "#5aabff", "#83beff", "#afd5ff", "#e0f0ff"] },
+      "dark-surface": { "role": "neutral", "displayName": "Charcoal Surface", "canonical": "#25262a", "tonalRamp": ["#111214", "#191a1d", "#202125", "#25262a", "#3d3f45", "#62646b", "#9698a0", "#d2d3d8"] },
+      "dark-field": { "role": "neutral", "displayName": "Dark Field", "canonical": "#303136", "tonalRamp": ["#121316", "#1d1e22", "#27282d", "#303136", "#494b52", "#6d7078", "#a0a2a9", "#d8d9de"] },
+      "dark-hover": { "role": "neutral", "displayName": "Dark Hover", "canonical": "#3b3d43", "tonalRamp": ["#141518", "#202125", "#2d2f35", "#3b3d43", "#54565d", "#777981", "#a7a9b0", "#dcdee2"] },
+      "dark-text": { "role": "neutral", "displayName": "Soft White Text", "canonical": "#f3f4f7", "tonalRamp": ["#27282d", "#44464c", "#62646b", "#81838a", "#a0a2a9", "#bfc1c7", "#d9dbe0", "#f3f4f7"] },
+      "dark-muted": { "role": "neutral", "displayName": "Dark Supporting Gray", "canonical": "#b7bac4", "tonalRamp": ["#202125", "#393a40", "#53555d", "#6d7078", "#898c95", "#a1a4ad", "#b7bac4", "#e1e2e6"] },
+      "dark-line": { "role": "neutral", "displayName": "Dark Divider", "canonical": "#474950", "tonalRamp": ["#151619", "#24252a", "#35373d", "#474950", "#62646b", "#81838a", "#a9abb1", "#dddddf"] },
+      "light-surface": { "role": "neutral", "displayName": "Cool Light Surface", "canonical": "#f9f9fb", "tonalRamp": ["#28292e", "#48494e", "#696a70", "#898a90", "#aaaab0", "#c7c8cd", "#e2e2e6", "#f9f9fb"] },
+      "light-field": { "role": "neutral", "displayName": "Light Field", "canonical": "#ececf0", "tonalRamp": ["#25262b", "#44454a", "#63646a", "#83848a", "#a2a3a9", "#c0c1c6", "#d9d9de", "#ececf0"] },
+      "light-hover": { "role": "neutral", "displayName": "Light Hover", "canonical": "#dedfe5", "tonalRamp": ["#222328", "#404147", "#5e5f65", "#7c7d84", "#999aa1", "#b5b6bd", "#dedfe5", "#f7f7f9"] },
+      "light-text": { "role": "neutral", "displayName": "Ink Text", "canonical": "#202127", "tonalRamp": ["#202127", "#393a40", "#53545a", "#6e6f75", "#898a90", "#a6a7ac", "#c8c8cc", "#f0f0f2"] },
+      "light-muted": { "role": "neutral", "displayName": "Light Supporting Gray", "canonical": "#5d616c", "tonalRamp": ["#202127", "#34363d", "#484b55", "#5d616c", "#777b85", "#9497a0", "#b6b8bf", "#e1e2e6"] },
+      "light-line": { "role": "neutral", "displayName": "Light Divider", "canonical": "#cccdd4", "tonalRamp": ["#232429", "#414248", "#5f6067", "#7d7e85", "#999aa1", "#b3b4bb", "#cccdd4", "#f0f0f2"] }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "System Body", "purpose": "Default content and explanatory copy." },
+      "label": { "displayName": "Control Label", "purpose": "Buttons and concise field labels." }
+    },
+    "shadows": [
+      { "name": "popover", "value": "0 12px 40px rgb(0 0 0 / 32%)", "purpose": "Separate the anchored panel from the Discord conversation." }
+    ],
+    "motion": [
+      { "name": "progress", "value": "width 250ms linear", "purpose": "Animate music progress smoothly; honor reduced-motion by removing transitions." }
+    ],
+    "breakpoints": [
+      { "name": "compact-tabs", "value": "390px", "purpose": "Switch the six tool tabs to three columns." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Compact blue action for the main control in a group.",
+      "html": "<button class=\"ds-primary\">Save changes</button>",
+      "css": ".ds-primary { min-height: 34px; border: 1px solid #0878eb; border-radius: 10px; padding: 7px 11px; color: #fff; background: #0a70db; font: 600 12px/1.25 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; } .ds-primary:hover { background: #006fe6; } .ds-primary:focus-visible { outline: 2px solid #5aabff; outline-offset: 2px; } .ds-primary:disabled { opacity: .48; cursor: default; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "status-card",
+      "description": "Neutral bordered action alongside a primary button.",
+      "html": "<button class=\"ds-secondary\">Cancel</button>",
+      "css": ".ds-secondary { min-height: 34px; border: 1px solid #474950; border-radius: 10px; padding: 7px 11px; color: #f3f4f7; background: #303136; font: 600 12px/1.25 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; } .ds-secondary:hover { background: #3b3d43; } .ds-secondary:focus-visible { outline: 2px solid #5aabff; outline-offset: 2px; } .ds-secondary:disabled { opacity: .48; cursor: default; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Theme-aware search or short text entry.",
+      "html": "<label class=\"ds-field-label\">Search apps<input class=\"ds-input\" type=\"search\" placeholder=\"Search…\"></label>",
+      "css": ".ds-field-label { display: grid; gap: 6px; color: #f3f4f7; font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, sans-serif; } .ds-input { width: 100%; border: 1px solid #474950; border-radius: 11px; padding: 10px 12px; color: #f3f4f7; background: #303136; font: 400 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; } .ds-input::placeholder { color: #b7bac4; opacity: 1; } .ds-input:focus-visible { border-color: #0a84ff; outline: 2px solid rgb(10 132 255 / 25%); }"
+    },
+    {
+      "name": "Tool Navigation",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Six compact tool choices with a small line symbol and caption.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Tools\"><button class=\"ds-tab ds-tab-active\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><path d=\"M9 18V5l11-2v13\"/></svg><span>Music</span></button><button class=\"ds-tab\"><span>Shelf</span></button></nav>",
+      "css": ".ds-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 4px; background: #303136; } .ds-tab { display: flex; min-height: 49px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 8px; padding: 6px 1px; color: #b7bac4; background: transparent; font: 400 10px/1.3 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; } .ds-tab:hover { background: #3b3d43; } .ds-tab-active { color: #f3f4f7; background: #3b3d43; } .ds-tab-active svg { color: #0a70db; } .ds-tab:focus-visible { outline: 2px solid #5aabff; outline-offset: 1px; }"
+    },
+    {
+      "name": "Settings Segmented Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Equal-width settings sections on a quiet field track.",
+      "html": "<nav class=\"ds-segmented\" aria-label=\"Settings\"><button aria-pressed=\"true\">Apps</button><button aria-pressed=\"false\">Sharing</button><button aria-pressed=\"false\">Task status</button></nav>",
+      "css": ".ds-segmented { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: #303136; } .ds-segmented button { flex: 1; border: 0; border-radius: 6px; padding: 7px 10px; color: #b7bac4; background: transparent; font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; } .ds-segmented button[aria-pressed=\"true\"], .ds-segmented button:hover { color: #f3f4f7; background: #3b3d43; } .ds-segmented button:focus-visible { outline: 2px solid #5aabff; outline-offset: 1px; }"
+    },
+    {
+      "name": "Status Card",
+      "kind": "card",
+      "refersTo": "button-secondary",
+      "description": "Grouped live status with readable supporting copy.",
+      "html": "<section class=\"ds-status\"><div><strong>Sharing is on</strong><p>Showing the active allowed app.</p></div><span class=\"ds-dot\" aria-hidden=\"true\"></span></section>",
+      "css": ".ds-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #474950; border-radius: 12px; padding: 12px; color: #f3f4f7; background: #303136; font: 400 13px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; } .ds-status strong { font-size: 14px; } .ds-status p { margin: 6px 0 0; color: #b7bac4; font-size: 13px; } .ds-dot { width: 8px; height: 8px; border-radius: 50%; background: #20a162; flex: 0 0 8px; }"
+    },
+    {
+      "name": "Music Transport",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Circular compact controls with a blue primary play action.",
+      "html": "<div class=\"ds-transport\"><button aria-label=\"Previous track\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5v14m14-14-10 7 10 7V5Z\"/></svg></button><button class=\"ds-play\" aria-label=\"Play\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m8 4 12 8-12 8V4Z\"/></svg></button><button aria-label=\"Next track\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 5v14M5 5l10 7-10 7V5Z\"/></svg></button></div>",
+      "css": ".ds-transport { display: flex; align-items: center; justify-content: center; gap: 15px; } .ds-transport button { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; color: #f3f4f7; background: transparent; font: 400 16px/1 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; } .ds-transport button:hover { background: #3b3d43; } .ds-transport .ds-play { width: 42px; height: 42px; color: #fff; background: #0a70db; font-size: 17px; } .ds-transport .ds-play:hover { filter: brightness(.94); } .ds-transport button:focus-visible { outline: 2px solid #5aabff; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Pocket Control Deck",
+    "overview": "EnhancedPresence is a compact local utility that lives beside Discord’s composer. Its visual language uses system sans typography, quiet grouped surfaces, small line icons, and blue state cues so controls read quickly and return attention to chat. The plugin follows the selected Discord light or dark theme while keeping its own controls legible and consistent.\n\nThe anchored popover and the settings manager share the same palette and control language, but serve different densities: quick music and tool access in the popover, app visibility and sharing preferences in settings. The panel is a focused surface over the conversation; the surrounding Discord interface remains under its existing theme.",
+    "keyCharacteristics": [
+      "Compact system-sans hierarchy with plain, short labels.",
+      "Theme-aware neutral surfaces and blue active states.",
+      "Grouped controls with restrained borders and rounded corners.",
+      "Lightweight, inline SVG line symbols."
+    ],
+    "rules": [
+      { "name": "The Theme Pair Rule", "body": "Keep text, fields, hover fills, and dividers on the active Discord theme’s neutral set; use blue for interactive emphasis.", "section": "colors" },
+      { "name": "The System Voice Rule", "body": "Use the system sans stack throughout; keep labels sentence case and concise.", "section": "typography" },
+      { "name": "The Single Lift Rule", "body": "Reserve elevation for the popover boundary; distinguish internal groups with surface tone and borders.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do preserve the active Discord light or dark theme through the paired neutral surfaces.",
+      "Do use blue for selected, primary, checked, and focus states, with a clear keyboard outline.",
+      "Do keep controls compact, grouped, and labeled in plain language.",
+      "Do use the existing small SVG line-icon style for tool navigation and transport."
+    ],
+    "donts": [
+      "Don't retheme the surrounding Discord interface; scope visual changes to the plugin controls.",
+      "Don't add decorative display typography, heavy internal shadows, or large promotional layouts to these utility surfaces.",
+      "Don't rely on color alone for keyboard focus; retain the outline treatment."
+    ]
+  }
+}

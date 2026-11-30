@@ -12,12 +12,12 @@ macOS 13.5+ · Custom Vencord plugin · Unsigned beta · GPL-3.0-or-later
 
 ## Download and install
 
-[**Download the unsigned Plus beta**](https://github.com/Italian-seasoning/EnhancedPresence/releases/tag/v0.10.0-beta.2)
+[**Download the unsigned Plus beta**](https://github.com/Italian-seasoning/EnhancedPresence/releases/tag/v0.10.0-beta.3)
 
 | Your Mac | Download |
 | --- | --- |
-| Apple Silicon (M-series) | [Apple Silicon installer](https://github.com/Italian-seasoning/EnhancedPresence/releases/download/v0.10.0-beta.2/EnhancedPresence-0.10.0-beta.2-macOS-arm64.dmg) |
-| Intel | [Intel installer](https://github.com/Italian-seasoning/EnhancedPresence/releases/download/v0.10.0-beta.2/EnhancedPresence-0.10.0-beta.2-macOS-x64.dmg) |
+| Apple Silicon (M-series) | [Apple Silicon installer](https://github.com/Italian-seasoning/EnhancedPresence/releases/download/v0.10.0-beta.3/EnhancedPresence-0.10.0-beta.3-macOS-arm64.dmg) |
+| Intel | [Intel installer](https://github.com/Italian-seasoning/EnhancedPresence/releases/download/v0.10.0-beta.3/EnhancedPresence-0.10.0-beta.3-macOS-x64.dmg) |
 
 **This beta is unsigned and unnotarized. macOS may block it.** Only install it if you trust the release. The installer never disables Gatekeeper, removes quarantine, requests an administrator password, or grants privacy permissions. Checksums accompany the downloads.
 
@@ -51,7 +51,7 @@ Apps can be added from the helper or Vencord settings using **Choose Application
 **Messages for Discord** is a separate compact theme with macOS system typography, blue outgoing bubbles, neutral incoming bubbles and frosted navigation, menus, settings and player surfaces in Discord's existing layout. It supports light/dark colors and Reduce Transparency, and loads no remote CSS, fonts or images.
 
 1. Open **Settings → Vencord → Themes → Open Themes Folder**.
-2. Copy **PresenceMessages.theme.css** from the DMG or [release download](https://github.com/Italian-seasoning/EnhancedPresence/releases/download/v0.10.0-beta.2/PresenceMessages.theme.css) into that folder.
+2. Copy **PresenceMessages.theme.css** from the DMG or [release download](https://github.com/Italian-seasoning/EnhancedPresence/releases/download/v0.10.0-beta.3/PresenceMessages.theme.css) into that folder.
 3. Turn off other full-client themes, then enable **Messages for Discord**. Turn it off to return to your previous theme. Theme files and options are preserved.
 
 For native macOS glass, set **Vencord → MacOS Window vibrancy style → Sidebar**, then fully quit and reopen Discord. The separate **Enable window transparency** switch is unnecessary for macOS vibrancy and can prevent window resizing. Reduce Transparency uses solid surfaces instead.
