@@ -32,6 +32,13 @@ test('uses fixed Apple endpoints and exact normalized track identity for album a
   assert.ok(calls.every(call => call.options.signal instanceof AbortSignal));
 });
 
+test('uses the square artist portrait instead of the white social-sharing card', async () => {
+  const square = 'https://is2-ssl.mzstatic.com/image/thumb/artist/300x300bb.jpg';
+  const lookup = createMusicImagesLookup({ fetchImpl: async url => new URL(url).hostname === 'itunes.apple.com'
+    ? catalog() : artistPage('https://is2-ssl.mzstatic.com/image/thumb/artist/1200x630cw.png') });
+  assert.deepEqual(await lookup(request), { albumArtworkUrl, artistArtworkUrl: square });
+});
+
 test('searches the configured store and falls back to the US store for invalid countries', async () => {
   for (const [country, expected] of [['ca', 'CA'], ['GB', 'GB'], [undefined, 'US'], ['', 'US'], ['CAN', 'US'], ['c1', 'US'], [' CA', 'US']]) {
     const stores = [];
