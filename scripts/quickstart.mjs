@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,8 @@ import { createInterface } from 'node:readline/promises';
 import { installPlugin } from './install-vencord.mjs';
 import { deploy } from './vencord-deploy.mjs';
 
-export const VENCORD_REV = '644434941b515a2626a2161e219653cb36e723e7';
+export const VENCORD_REV = 'd07030c0968e31e41caa0c35fda0ef8ae63a079e';
+const previousVencordRevision = '644434941b515a2626a2161e219653cb36e723e7';
 const valued = new Set(['--application-id', '--vencord', '--discord-resources']);
 const switches = new Set(['--accept-terms', '--restart-discord', '--standalone', '--no-start', '--with-hooks']);
 
@@ -55,8 +56,28 @@ export function companionArgs({ applicationId, standalone, withHooks, noStart })
   ];
 }
 
-export function validateManagedRevision(head) {
-  if (head.trim() !== VENCORD_REV) throw Error(`The managed Vencord checkout is not at the expected tested Vencord revision (${VENCORD_REV}); it was left unchanged.`);
+export function validateManagedRevision(head, target = VENCORD_REV) {
+  if (head.trim() !== target) throw Error(`The managed Vencord checkout is not at the expected tested Vencord revision (${target}); it was left unchanged.`);
+}
+
+export function updateManagedRevision(checkout, { previous = previousVencordRevision, target = VENCORD_REV } = {}) {
+  const git = args => execFileSync('git', args, { cwd: checkout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  if (lstatSync(checkout).isSymbolicLink() || git(['rev-parse', '--show-toplevel']) !== realpathSync(checkout)) {
+    throw Error('The managed Vencord directory must be its own regular checkout; it was left unchanged.');
+  }
+  const head = git(['rev-parse', 'HEAD']);
+  if (head !== previous) validateManagedRevision(head, target);
+  const requireClean = () => {
+    if (git(['status', '--porcelain', '--untracked-files=no'])) throw Error('The managed Vencord checkout has modified tracked files or staged edits; it was left unchanged.');
+  };
+  requireClean();
+  if (head === target) return;
+  // Fetch only the exact tested revision from upstream. Never reset or force a
+  // checkout: Git must preserve custom plugins and refuse untracked collisions.
+  git(['fetch', '--depth', '1', 'https://github.com/Vendicated/Vencord.git', target]);
+  requireClean();
+  if (git(['rev-parse', 'HEAD']) !== head) throw Error('The managed Vencord checkout changed during the update; retry quickstart.');
+  git(['checkout', '--detach', '--no-overwrite-ignore', target]);
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -116,7 +137,7 @@ async function main(rawArgs = process.argv.slice(2)) {
       run('git', ['fetch', '--depth', '1', 'origin', VENCORD_REV], checkout);
       run('git', ['checkout', '-q', 'FETCH_HEAD'], checkout);
     } else if (managed) {
-      validateManagedRevision(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout, encoding: 'utf8' }));
+      updateManagedRevision(checkout);
     }
     console.log(installPlugin(checkout));
     // Use the checkout's exact build tool; pnpm's macOS version-switching shim can fail with ENOEXEC.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildLoader, deploy } from '../scripts/vencord-deploy.mjs';
@@ -53,6 +53,12 @@ test('repair restores the original archive if activating the staged loader fails
 });
 
 test('deploy refuses an incomplete build', async () => {
-  const checkout = mkdtempSync(join(tmpdir(), 'ep-vc-')); mkdirSync(join(checkout, 'dist'));
-  await assert.rejects(deploy(checkout, { home: mkdtempSync(join(tmpdir(), 'ep-home-')), start: false }), /missing/);
+  const root = mkdtempSync(join(tmpdir(), 'ep-incomplete-'));
+  const checkout = join(root, 'checkout'), home = join(root, 'home'), resources = join(root, 'Resources');
+  try {
+    mkdirSync(join(checkout, 'dist'), { recursive: true }); mkdirSync(resources);
+    writeFileSync(join(resources, 'app.asar'), Buffer.concat([buildLoader('/discord/original.js'), Buffer.alloc(2048)]));
+    await assert.rejects(deploy(checkout, { home, resources, start: false }), /missing/);
+    assert.equal(existsSync(join(home, 'Library/Application Support/EnhancedPresence/maintenance/managed')), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

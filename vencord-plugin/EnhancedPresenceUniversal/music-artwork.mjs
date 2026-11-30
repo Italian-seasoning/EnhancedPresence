@@ -88,7 +88,15 @@ function htmlPortrait(bytes) {
     }
     if (attrs.property?.toLowerCase() === 'og:image' || attrs.name?.toLowerCase() === 'og:image') {
       const valid = artworkURL(attrs.content);
-      if (valid) return valid;
+      if (valid) {
+        // Apple's `cw` sharing rendition draws a small circular portrait on a
+        // wide white canvas. Discord's artist badge needs the square source crop.
+        const portrait = new URL(valid);
+        if (portrait.pathname.startsWith('/image/thumb/')) {
+          portrait.pathname = portrait.pathname.replace(/\/\d+x\d+cw\.(?:png|jpe?g|webp)$/i, '/300x300bb.jpg');
+        }
+        return portrait.href;
+      }
     }
   }
   return null;
