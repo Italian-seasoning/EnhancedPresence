@@ -9,6 +9,42 @@ import { message, discordActivity } from '../shared/protocol.mjs';
 import { appIcon } from '../vencord-plugin/EnhancedPresenceUniversal/icons.mjs';
 const id = '123456789012345678', token = 'a'.repeat(64);
 const fixture = { appId: 'com.roblox.RobloxPlayer', appName: 'Roblox', details: 'Playing Roblox', privacyLevel: 'limited', startTimestamp: 100 };
+
+test('client recovers from factory and hello failures without waiting for close events', async () => {
+  const timeouts = new Set(), intervals = new Set(), sockets = [], published = [];
+  let now = 0, attempts = 0;
+  const timers = {
+    setTimeout(fn, delay) { const task = { fn, delay }; timeouts.add(task); return task; },
+    clearTimeout(task) { timeouts.delete(task); },
+    setInterval(fn) { intervals.add(fn); return fn; }, clearInterval(fn) { intervals.delete(fn); }
+  };
+  const nextRetry = expected => {
+    assert.equal(timeouts.size, 1);
+    const task = [...timeouts][0]; assert.equal(task.delay, expected); timeouts.delete(task); task.fn();
+  };
+  const client = createClient({ getSettings: () => ({ applicationId: id, bridgeToken: token, paused: false }),
+    timers, clock: () => now, dispatch: activity => published.push(activity),
+    socketFactory() {
+      if (++attempts === 1) throw Error('Socket unavailable');
+      const ws = { send() { if (attempts === 2) throw Error('Handshake failed'); }, close() { this.closing = true; } };
+      sockets.push(ws); return ws;
+    }
+  });
+  assert.doesNotThrow(() => client.start());
+  nextRetry(1000); sockets[0].onopen();
+  nextRetry(2000); const live = sockets[1]; live.onopen();
+  await live.onmessage({ data: JSON.stringify(message(fixture)) });
+  assert.equal(published.at(-1).name, 'Roblox');
+  now = 45000; [...intervals][0]();
+  assert.equal(live.closing, true); assert.equal(published.at(-1), null);
+  nextRetry(1000); const replacement = sockets[2];
+  live.onclose(); live.onerror(); await live.onmessage({ data: JSON.stringify(message(fixture)) });
+  assert.equal(timeouts.size, 0); assert.equal(published.at(-1), null);
+  replacement.onopen(); await replacement.onmessage({ data: JSON.stringify(message(fixture)) });
+  assert.equal(published.at(-1).name, 'Roblox');
+  replacement.onerror(); replacement.onclose(); assert.equal(timeouts.size, 1);
+  client.stop(); assert.equal(timeouts.size, 0); assert.equal(intervals.size, 0);
+});
 async function waitFor(predicate) {
   const deadline = Date.now() + 3000;
   while (!predicate()) { if (Date.now() > deadline) throw Error('Timed out'); await new Promise(r => setTimeout(r, 10)); }

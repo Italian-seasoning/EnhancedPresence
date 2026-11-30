@@ -192,7 +192,7 @@ function PlusChatButton({ isMainChat, channel }: { isMainChat: boolean; channel:
     return React.createElement(React.Fragment, null,
         React.createElement(SuiteEntry, { native: Native }),
         React.createElement(ComposerMenu, { channelId: channel.id }),
-        React.createElement(ChatBarButton, { tooltip: "Open Enhanced Presence+", onClick: () => openPlus("music"), children: React.createElement(PlusIcon, {}) })
+        React.createElement(ChatBarButton, { tooltip: "Open Enhanced Presence+", onClick: (event: React.MouseEvent<HTMLButtonElement>) => openPlus("music", event.currentTarget), children: React.createElement(PlusIcon, {}) })
     );
 }
 

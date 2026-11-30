@@ -42,25 +42,41 @@ export function createClient({ getSettings, dispatch, socketFactory, resolveAsse
   const publish = activity => { const key = JSON.stringify(activity); if (key !== published) { published = key; dispatch(activity); } };
   const clear = () => { revision++; musicImageCache = undefined; publish(null); };
   const validSettings = s => !s.paused && /^\d{17,20}$/.test(s.applicationId) && /^[a-f0-9]{64}$/.test(s.bridgeToken);
+  function retryConnection() {
+    if (!running || !validSettings(getSettings()) || retryTimer) return;
+    retryTimer = timers.setTimeout(() => { retryTimer = undefined; connect(); }, retry);
+    retry = Math.min(retry * 2, 30000);
+  }
+  function disconnect(ws) {
+    if (ws !== socket) return;
+    // Retire immediately: browsers need not deliver close for a hung CLOSING socket.
+    socket = undefined; latestMusic = undefined; clear(); status('Disconnected');
+    try { ws?.close(); } catch { /* Recovery must also survive a failed close. */ }
+    retryConnection();
+  }
   function connect() {
     if (!running) return;
     const s = getSettings();
     if (!validSettings(s)) { clear(); status('Paused or missing configuration'); return; }
     status('Connecting');
-    const ws = socketFactory('ws://127.0.0.1:43821'); socket = ws; freshAt = clock();
+    let ws;
+    try { ws = socketFactory('ws://127.0.0.1:43821'); }
+    catch { clear(); status('Disconnected'); retryConnection(); return; }
+    socket = ws; freshAt = clock();
     ws.onopen = () => {
       if (ws !== socket || !running) return;
-      retry = 1000; freshAt = clock();
-      ws.send(JSON.stringify({ type: 'hello', protocol: 1, token: s.bridgeToken }));
+      freshAt = clock();
+      try { ws.send(JSON.stringify({ type: 'hello', protocol: 1, token: s.bridgeToken })); }
+      catch { disconnect(ws); }
     };
     ws.onmessage = async event => {
       if (ws !== socket || !running) return;
       const current = getSettings();
-      if (!validSettings(current) || current.applicationId !== s.applicationId || current.bridgeToken !== s.bridgeToken) { clear(); ws.close(); return; }
+      if (!validSettings(current) || current.applicationId !== s.applicationId || current.bridgeToken !== s.bridgeToken) { disconnect(ws); return; }
       try {
         let activity = parseActivity(event.data, current.applicationId);
         let musicSource;
-        freshAt = clock(); status('Connected');
+        freshAt = clock(); retry = 1000; status('Connected');
         if (activity === undefined) {
           if (!latestMusic) return;
           musicSource = JSON.parse(latestMusic).activity;
@@ -137,28 +153,22 @@ export function createClient({ getSettings, dispatch, socketFactory, resolveAsse
         if (version === revision && ws === socket && running && validSettings(finalSettings)
           && finalSettings.applicationId === s.applicationId && finalSettings.bridgeToken === s.bridgeToken
           && finalSettings.appIcons === current.appIcons && (activity.type !== 2 || shouldPublishMusic(activity))) publish(activity);
-      } catch { clear(); status('Invalid engine message'); ws.close(); }
+      } catch { disconnect(ws); }
     };
-    ws.onerror = () => ws.close();
-    ws.onclose = () => {
-      if (ws !== socket) return;
-      socket = undefined; latestMusic = undefined; clear(); status('Disconnected');
-      if (running && validSettings(getSettings())) {
-        retryTimer = timers.setTimeout(connect, retry); retry = Math.min(retry * 2, 30000);
-      }
-    };
+    ws.onerror = () => disconnect(ws);
+    ws.onclose = () => disconnect(ws);
   }
   return {
     start() {
       if (running) return;
       running = true; connect();
       watchdog = timers.setInterval(() => {
-        if (socket && clock() - freshAt >= 45000) { clear(); socket.close(); }
+        if (socket && clock() - freshAt >= 45000) disconnect(socket);
       }, 15000);
     },
     stop() {
-      running = false; timers.clearTimeout(retryTimer); timers.clearInterval(watchdog);
-      const old = socket; socket = undefined; latestMusic = undefined; old?.close(); clear(); status('Stopped');
+      running = false; timers.clearTimeout(retryTimer); retryTimer = undefined; timers.clearInterval(watchdog);
+      const old = socket; socket = undefined; latestMusic = undefined; try { old?.close(); } catch {} clear(); status('Stopped');
     },
     refresh() { this.stop(); this.start(); }
   };
