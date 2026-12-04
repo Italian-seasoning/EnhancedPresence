@@ -263,3 +263,20 @@ test('synthetic engine → authenticated loopback WebSocket → mocked Vencord d
   await bridge.stop(); await waitFor(() => outputs.at(-1) === null);
   assert.equal(bridge.authenticatedCount(), 0);
 });
+
+test('a failed artwork retry keeps the art already found for the same song', async t => {
+  let socket, now = 0; const outputs = [], results = [];
+  const artwork = 'https://is1-ssl.mzstatic.com/image/thumb/album.jpg';
+  const client = createClient({ getSettings: () => ({ applicationId: id, bridgeToken: token, paused: false, appIcons: true }), dispatch: x => outputs.push(x),
+    socketFactory: () => (socket = { send() {}, close() {} }), clock: () => now, resolveAsset: async (_id, url) => url,
+    lookupMusicImages: async () => results.shift() ?? null });
+  t.after(() => client.stop());
+  client.start(); socket.onopen();
+  const apple = { ...fixture, kind: 'music', appId: 'com.apple.Music', appName: 'Apple Music', details: 'Track', state: 'Artist', album: 'Album' };
+  results.push({ albumArtworkUrl: artwork });
+  await socket.onmessage({ data: JSON.stringify(message(apple)) });
+  assert.equal(outputs.at(-1).assets.large_image, artwork);
+  now += 61_000; // past the retry window for a missing artist portrait; this lookup fails
+  await socket.onmessage({ data: JSON.stringify(message(apple)) });
+  assert.equal(outputs.at(-1).assets.large_image, artwork);
+});

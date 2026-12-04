@@ -39,8 +39,6 @@ export function stage({ dist, managed, patcher }) {
 export async function deploy(checkout, { home = homedir(), resources = '/Applications/Discord.app/Contents/Resources', start = true, nodePath } = {}) {
   const preferred = resources;
   resources = await resolveDiscordResources(resources, home);
-  // Watch the launcher folder too: each Discord update installs a new app-<version> directory there.
-  const launcherData = join(home, 'Library', 'Application Support', 'discord');
   const root = join(home, 'Library', 'Application Support', 'EnhancedPresence'), maintenance = join(root, 'maintenance');
   const dist = join(home, 'Library', 'Application Support', 'Vencord', 'dist');
   const files = stage({ dist: join(checkout, 'dist'), managed: join(maintenance, 'managed'), patcher: join(dist, 'patcher.js') });
@@ -50,7 +48,7 @@ export async function deploy(checkout, { home = homedir(), resources = '/Applica
   const xml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const plist = join(home, 'Library', 'LaunchAgents', `${LABEL}.plist`);
   mkdirSync(join(home, 'Library', 'LaunchAgents'), { recursive: true });
-  writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>${LABEL}</string>\n<key>ProcessType</key><string>Background</string>\n<key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(join(maintenance, 'repair.mjs'))}</string></array>\n<key>EnvironmentVariables</key><dict><key>ENHANCED_PRESENCE_RESOURCES</key><string>${xml(preferred)}</string><key>ENHANCED_PRESENCE_HOME</key><string>${xml(home)}</string></dict>\n<key>RunAtLoad</key><true/>\n<key>WatchPaths</key><array><string>${xml(resources)}</string><string>${xml(launcherData)}</string><string>${xml(dist)}</string></array>\n<key>StandardErrorPath</key><string>${xml(join(maintenance, 'repair-error.log'))}</string>\n<key>StandardOutPath</key><string>/dev/null</string>\n</dict></plist>\n`, { mode: 0o600 });
+  writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>${LABEL}</string>\n<key>ProcessType</key><string>Background</string>\n<key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(join(maintenance, 'repair.mjs'))}</string></array>\n<key>EnvironmentVariables</key><dict><key>ENHANCED_PRESENCE_RESOURCES</key><string>${xml(preferred)}</string><key>ENHANCED_PRESENCE_HOME</key><string>${xml(home)}</string></dict>\n<key>RunAtLoad</key><true/>\n<key>WatchPaths</key><array><string>${xml(resources)}</string><string>${xml(dist)}</string></array>\n<key>StandardErrorPath</key><string>${xml(join(maintenance, 'repair-error.log'))}</string>\n<key>StandardOutPath</key><string>/dev/null</string>\n</dict></plist>\n`, { mode: 0o600 });
   if (start) {
     const domain = `gui/${process.getuid()}`;
     try { execFileSync('launchctl', ['bootout', `${domain}/${LABEL}`], { stdio: 'ignore' }); } catch { /* not loaded yet */ }
