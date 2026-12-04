@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { removeHooks } from '../presence-engine/hooks.mjs';
+import { resolveDiscordResources } from '../presence-engine/repair.mjs';
 
 const HELPER_NAME = 'EnhancedPresence Helper.app';
 const PLUGIN = 'EnhancedPresenceUniversal';
@@ -244,7 +245,9 @@ export async function installBundle({ payloadRoot, home = homedir(), resources, 
   const macParts = value => value.split('.').map(part => Number(part));
   const macCompare = (left, right) => { const a = macParts(left), b = macParts(right); for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) - (b[i] ?? 0); return 0; };
   if (macCompare(actualMac, release.minimumMacOS) < 0) throw Error(`This bundle requires macOS ${release.minimumMacOS} or newer.`);
-  const discordResources = resources ?? '/Applications/Discord.app/Contents/Resources';
+  const preferredResources = resources ?? '/Applications/Discord.app/Contents/Resources';
+  // Discord's launcher keeps app.asar in ~/Library/Application Support/discord/app-<version>/.
+  const discordResources = standalone ? preferredResources : await resolveDiscordResources(preferredResources, home);
   let deployer, matchingLoader = false;
   if (!standalone) {
     const asar = join(discordResources, 'app.asar'), info = join(dirname(discordResources), 'Info.plist');
@@ -314,7 +317,7 @@ export async function installBundle({ payloadRoot, home = homedir(), resources, 
       const activationEnv = { ...environment, HOME: home, VENCORD_USER_DATA_DIR: join(home, 'Library/Application Support/Vencord'), VENCORD_DEV_INSTALL: '1' };
       if (!matchingLoader) (activate ?? ((file, args, env) => execFileSync(file, args, { env, stdio: 'ignore' })))(cli, ['-install', '-location', discordApp], activationEnv);
       const deployerRun = deployFn ?? deployer.deploy;
-      await deployerRun(checkout, { home, resources: discordResources, start: false, nodePath: installedRuntime });
+      await deployerRun(checkout, { home, resources: preferredResources, start: false, nodePath: installedRuntime });
       setPluginEnabled(home, true);
     }
     const receipt = { schema: 1, version: release.version, arch: release.arch, vencordRevision: release.vencordRevision,

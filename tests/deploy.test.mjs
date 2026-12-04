@@ -33,6 +33,7 @@ test('deploy patches a Discord archive once, keeps the original, and is idempote
   assert.doesNotMatch(repairPlist, /StartInterval/);
   assert.match(repairPlist, /<string>\/payload\/runtime\/node<\/string>/);
   assert.match(repairPlist, new RegExp(resources.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(repairPlist, /Application Support\/discord<\/string>/); // new app-<version> folders re-trigger repair
   assert.equal((await deploy(checkout, { home, resources, start: false })).changed, false);
 });
 
