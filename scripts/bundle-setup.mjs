@@ -317,7 +317,7 @@ export async function installBundle({ payloadRoot, home = homedir(), resources, 
       const activationEnv = { ...environment, HOME: home, VENCORD_USER_DATA_DIR: join(home, 'Library/Application Support/Vencord'), VENCORD_DEV_INSTALL: '1' };
       if (!matchingLoader) (activate ?? ((file, args, env) => execFileSync(file, args, { env, stdio: 'ignore' })))(cli, ['-install', '-location', discordApp], activationEnv);
       const deployerRun = deployFn ?? deployer.deploy;
-      await deployerRun(checkout, { home, resources: discordResources, start: false, nodePath: installedRuntime });
+      await deployerRun(checkout, { home, resources: preferredResources, start: false, nodePath: installedRuntime });
       setPluginEnabled(home, true);
     }
     const receipt = { schema: 1, version: release.version, arch: release.arch, vencordRevision: release.vencordRevision,
