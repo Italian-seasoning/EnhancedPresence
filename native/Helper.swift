@@ -729,8 +729,6 @@ final class Helper: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDel
     // Keeps Vencord installed without polling: file events and Discord launches schedule one repair run.
     // The Helper runs it (not launchd) so the Discord folder access you grant this app applies.
     func startVencordRepairWatcher() {
-        let managed = root.appendingPathComponent("maintenance/managed/manifest.json").path
-        guard FileManager.default.fileExists(atPath: managed) else { return } // standalone install
         let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         let paths = [support.appendingPathComponent("discord").path, support.appendingPathComponent("Vencord/dist").path] as CFArray
         var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
@@ -763,6 +761,8 @@ final class Helper: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDel
     }
 
     func runVencordRepair() {
+        // Checked per run, not at startup: quickstart starts the Helper before it deploys Vencord. Standalone never has it.
+        guard FileManager.default.fileExists(atPath: root.appendingPathComponent("maintenance/managed/manifest.json").path) else { return }
         let process = Process(), errors = Pipe()
         process.executableURL = URL(fileURLWithPath: arguments[0])
         process.arguments = [root.appendingPathComponent("maintenance/repair.mjs").path]
