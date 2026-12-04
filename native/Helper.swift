@@ -476,6 +476,12 @@ func executeMusicControl(_ request: MusicControlRequest, root: URL,
         reason: musicControlReason(appleEventError: result.errorNumber), now: completedAt)
 }
 
+// Only Discord's app archives and the installed Vencord build matter; Discord's cache churn is ignored.
+func isVencordRepairEvent(_ path: String) -> Bool {
+    path.range(of: #"/Application Support/discord/app-[0-9.]+/Discord\.app/Contents/Resources(/|$)"#, options: .regularExpression) != nil
+        || path.range(of: #"/Application Support/Vencord/dist(/|$)"#, options: .regularExpression) != nil
+}
+
 if CommandLine.arguments.contains("--self-test") {
     assert(isSettingsRequest(["--settings"]))
     assert(!isSettingsRequest(["node", "main.mjs", "--settings"]))
@@ -638,6 +644,11 @@ if CommandLine.arguments.contains("--self-test") {
     assert(appleScripts == [musicPermissionPreflightScript, musicAppleScript(for: "next")!])
     assert(currentPlayerReads == 1)
     try! FileManager.default.removeItem(at: musicRoot)
+    let support = "/Users/u/Library/Application Support"
+    assert(isVencordRepairEvent("\(support)/discord/app-0.0.426/Discord.app/Contents/Resources/app.asar"))
+    assert(isVencordRepairEvent("\(support)/Vencord/dist/renderer.js"))
+    assert(!isVencordRepairEvent("\(support)/discord/Cookies-journal"))
+    assert(!isVencordRepairEvent("\(support)/discord/app-0.0.426/modules/core.asar"))
     print("Helper checks passed"); exit(0)
 }
 
@@ -683,6 +694,10 @@ final class Helper: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDel
     var changing = false
     var restartDelay: Double = 5
     var settingsObserver: NSObjectProtocol?
+    var repairStream: FSEventStreamRef?
+    var repairPending: DispatchWorkItem?
+    var discordLaunchObserver: NSObjectProtocol?
+    let repairAccessItem = NSMenuItem(title: "Allow Discord Access…", action: #selector(openRepairAccess), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ note: Notification) {
         settingsObserver = DistributedNotificationCenter.default().addObserver(forName: settingsNotification, object: nil, queue: .main) { [weak self] _ in self?.openSettings() }
@@ -693,7 +708,9 @@ final class Helper: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDel
         menu.delegate = self
         menu.autoenablesItems = false
         connection.isEnabled = false; activity.isEnabled = false
-        menu.addItem(connection); menu.addItem(activity); menu.addItem(.separator())
+        menu.addItem(connection); menu.addItem(activity)
+        repairAccessItem.target = self; repairAccessItem.isHidden = true; menu.addItem(repairAccessItem)
+        menu.addItem(.separator())
         toggle.target = self; menu.addItem(toggle)
         voiceHUDItem.target = self; menu.addItem(voiceHUDItem)
         for (title, action, key) in [("Settings…", #selector(openSettings), ","), ("Open Discord", #selector(openDiscord), "")] {
@@ -706,6 +723,65 @@ final class Helper: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDel
         item.menu = menu
         startEngine()
         startMusicControlWatcher()
+        startVencordRepairWatcher()
+    }
+
+    // Keeps Vencord installed without polling: file events and Discord launches schedule one repair run.
+    // The Helper runs it (not launchd) so the Discord folder access you grant this app applies.
+    func startVencordRepairWatcher() {
+        let managed = root.appendingPathComponent("maintenance/managed/manifest.json").path
+        guard FileManager.default.fileExists(atPath: managed) else { return } // standalone install
+        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let paths = [support.appendingPathComponent("discord").path, support.appendingPathComponent("Vencord/dist").path] as CFArray
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, count, eventPaths, _, _ in
+            guard let info else { return }
+            let helper = Unmanaged<Helper>.fromOpaque(info).takeUnretainedValue()
+            let list = unsafeBitCast(eventPaths, to: NSArray.self)
+            if (0..<count).contains(where: { (list[$0] as? String).map(isVencordRepairEvent) == true }) {
+                DispatchQueue.main.async { helper.scheduleVencordRepair(after: 35) }
+            }
+        }
+        if let stream = FSEventStreamCreate(nil, callback, &context, paths, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 10,
+                                            FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes)) {
+            FSEventStreamSetDispatchQueue(stream, DispatchQueue.global(qos: .background))
+            FSEventStreamStart(stream)
+            repairStream = stream
+        }
+        discordLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            if (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == "com.hnc.Discord" { self?.scheduleVencordRepair(after: 35) }
+        }
+        scheduleVencordRepair(after: 10)
+    }
+
+    func scheduleVencordRepair(after delay: Double) {
+        guard !stopping else { return }
+        repairPending?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.runVencordRepair() }
+        repairPending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    func runVencordRepair() {
+        let process = Process(), errors = Pipe()
+        process.executableURL = URL(fileURLWithPath: arguments[0])
+        process.arguments = [root.appendingPathComponent("maintenance/repair.mjs").path]
+        var environment = ProcessInfo.processInfo.environment
+        environment["ENHANCED_PRESENCE_RESOURCES"] = "/Applications/Discord.app/Contents/Resources"
+        process.environment = environment
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = errors
+        process.qualityOfService = .background
+        process.terminationHandler = { [weak self] done in
+            let output = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let blocked = done.terminationStatus != 0 && output.contains("EPERM")
+            DispatchQueue.main.async { self?.repairAccessItem.isHidden = !blocked }
+        }
+        try? process.run()
+    }
+
+    @objc func openRepairAccess() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -771,6 +847,7 @@ final class Helper: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDel
         toggle.isEnabled = enabled != nil && engine?.isRunning == true && !changing
         voiceHUDItem.title = voiceWindow == nil ? "Show Voice HUD" : "Hide Voice HUD"
         voiceHUDItem.isEnabled = voiceWindow != nil || privateVoiceStatus(root: root) != nil
+        if !repairAccessItem.isHidden { scheduleVencordRepair(after: 0) } // retry once access may have been granted
     }
 
     func sessionURL() -> URL? {

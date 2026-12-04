@@ -104,8 +104,11 @@ export function createClient({ getSettings, dispatch, socketFactory, resolveAsse
               if (version !== revision || ws !== socket || !running || !validSettings(latestSettings)
                 || latestSettings.applicationId !== s.applicationId || latestSettings.bridgeToken !== s.bridgeToken
                 || latestSettings.appIcons !== true || !shouldPublishMusic(activity)) return;
-              const albumArtworkUrl = validMusicArtwork(images?.albumArtworkUrl) ? images.albumArtworkUrl : undefined;
-              const artistArtworkUrl = validMusicArtwork(images?.artistArtworkUrl) ? images.artistArtworkUrl : undefined;
+              // A failed retry for the same song keeps the art it already found instead of blanking it.
+              const previous = musicImageCache?.key === key ? musicImageCache.images : null;
+              const albumArtworkUrl = validMusicArtwork(images?.albumArtworkUrl) ? images.albumArtworkUrl : previous?.albumArtworkUrl;
+              const artistArtworkUrl = validMusicArtwork(images?.artistArtworkUrl) ? images.artistArtworkUrl : previous?.artistArtworkUrl;
+              images = albumArtworkUrl ? { albumArtworkUrl, ...(artistArtworkUrl ? { artistArtworkUrl } : {}) } : null;
               musicImageCache = { key, images: albumArtworkUrl ? { albumArtworkUrl, ...(artistArtworkUrl ? { artistArtworkUrl } : {}) } : null,
                 retryAt: clock() + (albumArtworkUrl && artistArtworkUrl ? 60 * 60 * 1000 : 60 * 1000) };
             }
